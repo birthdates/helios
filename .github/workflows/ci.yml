@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test-and-build:
+    name: Build & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, macos-latest ]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: Run unit tests
+        run: zig build test
+
+      - name: Build ReleaseFast binary
+        run: zig build -Doptimize=ReleaseFast
+
+      - name: Smoke test CLI & PNG render
+        run: |
+          ./zig-out/bin/helios scenes
+          ./zig-out/bin/helios render --scene studio --width 160 --height 90 --samples 4 --out smoke.png
+          test -s smoke.png
+          rm -f smoke.png

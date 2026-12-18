@@ -1,0 +1,31 @@
+# Zig build artifacts
+zig-out/
+.zig-cache/
+zig-cache/
+
+# Compiled binaries
+helios
+helios.exe
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+
+# Rendered temporary outputs (keep curated docs/previews/*.png)
+out/
+renders/
+*.ppm
+*.bmp
+*.tmp
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/
+.idea/
+
+# Optional local notes
+ARCHITECTURE.md

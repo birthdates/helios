@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Helios — Physically-Based Path Tracer Studio</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --panel: #12161f;
+      --panel-2: #171c28;
+      --border: #242c3d;
+      --text: #eef1f7;
+      --muted: #8b95a7;
+      --accent: #f59e0b;
+      --accent-soft: rgba(245, 158, 11, 0.14);
+      --accent-2: #38bdf8;
+      --danger: #ef4444;
+      --ok: #22c55e;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); }
+    body { display: grid; grid-template-rows: 58px 1fr; overflow: hidden; }
+
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #131823 0%, #0f131b 100%);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .logo {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: radial-gradient(circle at 30% 30%, #fde68a, #f59e0b 55%, #b45309 100%);
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.35);
+    }
+    .brand h1 { font-size: 16px; margin: 0; letter-spacing: 0.4px; font-weight: 700; }
+    .brand span { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 11px; border-radius: 999px; font-size: 12px;
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.live { background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: pulse 1.2s infinite; }
+    .dot.done { background: var(--ok); }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+    button {
+      font: inherit; font-size: 13px; font-weight: 600;
+      border-radius: 9px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text);
+      padding: 8px 13px; cursor: pointer; transition: 0.14s ease;
+    }
+    button:hover { border-color: #3a4660; background: #1e2534; }
+    button.primary {
+      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+      color: #0b0d12; border-color: #f59e0b;
+    }
+    button.primary:hover { filter: brightness(1.07); }
+    button.danger { color: #fecaca; border-color: rgba(239, 68, 68, 0.4); }
+
+    main {
+      display: grid; grid-template-columns: 310px 1fr 290px;
+      min-height: 0; overflow: hidden;
+    }
+
+    aside {
+      background: var(--panel); border-right: 1px solid var(--border);
+      padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px;
+    }
+    aside.right { border-right: none; border-left: 1px solid var(--border); }
+
+    .section-title {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+      color: var(--muted); font-weight: 700; margin: 0 0 8px 0;
+    }
+
+    .scene-list { display: flex; flex-direction: column; gap: 7px; }
+    .scene-card {
+      text-align: left; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--panel-2);
+      cursor: pointer; transition: 0.14s ease;
+    }
+    .scene-card:hover { border-color: #3c4863; }
+    .scene-card.active { border-color: var(--accent); background: var(--accent-soft); }
+    .scene-card .name { font-size: 13px; font-weight: 600; color: var(--text); }
+    .scene-card .desc { font-size: 11.5px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+
+    .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .mode-btn { padding: 8px 10px; font-size: 12px; border-radius: 8px; }
+    .mode-btn.active { border-color: var(--accent); background: var(--accent-soft); color: #fcd34d; }
+
+    .control { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+    .control label {
+      display: flex; justify-content: space-between; font-size: 12px; color: var(--muted);
+    }
+    .control label span.val { color: var(--text); font-family: var(--mono); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      background: var(--panel-2); border: 1px solid var(--border);
+      color: var(--text); font: inherit; font-size: 12.5px;
+    }
+
+    .viewport-wrap {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 20px; position: relative; overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(245, 158, 11, 0.06), transparent 60%),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 28px),
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 28px);
+    }
+    .canvas-frame {
+      position: relative; border-radius: 14px; overflow: hidden;
+      border: 1px solid var(--border);
+      background: #06070a;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+      max-width: 100%; max-height: calc(100vh - 160px);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .canvas-frame img {
+      display: block; max-width: 100%; max-height: calc(100vh - 160px);
+      width: auto; height: auto; object-fit: contain;
+    }
+    .placeholder {
+      padding: 80px 120px; color: var(--muted); font-size: 13px; text-align: center;
+    }
+
+    .progress-bar-wrap {
+      width: min(760px, 92%); margin-top: 14px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .progress-track {
+      height: 6px; border-radius: 999px; background: #1a2030; overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #fbbf24, #38bdf8);
+      transition: width 0.2s ease;
+    }
+    .progress-meta {
+      display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat-card {
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px;
+    }
+    .stat-card .k { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+    .stat-card .v { font-size: 15px; font-weight: 700; font-family: var(--mono); margin-top: 4px; color: var(--text); }
+
+    textarea {
+      width: 100%; min-height: 220px; resize: vertical;
+      background: #0b0e14; color: #dbe4f3;
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 10px; font-family: var(--mono); font-size: 11.5px; line-height: 1.45;
+    }
+
+    .hint { font-size: 11px; color: var(--muted); line-height: 1.4; }
+    .error-banner {
+      display: none; padding: 8px 10px; border-radius: 8px;
+      background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.4);
+      color: #fecaca; font-size: 12px;
+    }
+
+    @media (max-width: 1100px) {
+      main { grid-template-columns: 260px 1fr; }
+      aside.right { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>Helios Studio</h1>
+        <span>Physically-Based Path Tracer · Pure Zig Engine</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Initializing…</span></div>
+      <button id="cancelBtn" class="danger" title="Esc">Cancel</button>
+      <button id="downloadBtn">Download PNG</button>
+      <button id="renderBtn" class="primary" title="Shortcut: R">Render Scene</button>
+    </div>
+  </header>
+
+  <main>
+    <aside>
+      <div>
+        <h2 class="section-title">Showcase Scenes</h2>
+        <div class="scene-list" id="sceneList"></div>
+      </div>
+
+      <div>
+        <h2 class="section-title">Render Pass / AOV</h2>
+        <div class="mode-grid">
+          <button class="mode-btn active" data-mode="beauty">Beauty</button>
+          <button class="mode-btn" data-mode="normals">Normals</button>
+          <button class="mode-btn" data-mode="depth">Depth</button>
+          <button class="mode-btn" data-mode="bvh">BVH Heat</button>
+        </div>
+      </div>
+
+      <div>
+        <h2 class="section-title">Quality & Camera</h2>
+        <div class="control">
+          <label>Resolution</label>
+          <select id="resSelect">
+            <option value="480x270">480 × 270 (Fast Draft)</option>
+            <option value="640x360" selected>640 × 360 (Balanced)</option>
+            <option value="960x540">960 × 540 (HD Preview)</option>
+            <option value="1280x720">1280 × 720 (Full 720p)</option>
+          </select>
+        </div>
+        <div class="control">
+          <label>Samples / Pixel <span class="val" id="sppVal">32</span></label>
+          <input type="range" id="sppInput" min="4" max="256" step="4" value="32" />
+        </div>
+        <div class="control">
+          <label>Max Bounces <span class="val" id="depthVal">12</span></label>
+          <input type="range" id="depthInput" min="2" max="24" step="1" value="12" />
+        </div>
+        <div class="control">
+          <label>Exposure <span class="val" id="expVal">1.00</span></label>
+          <input type="range" id="expInput" min="0.3" max="2.5" step="0.05" value="1.0" />
+        </div>
+        <div class="control">
+          <label>Camera FOV <span class="val" id="fovVal">35°</span></label>
+          <input type="range" id="fovInput" min="18" max="75" step="1" value="35" />
+        </div>
+        <div class="control">
+          <label>Aperture (DoF) <span class="val" id="apVal">0.08</span></label>
+          <input type="range" id="apInput" min="0" max="0.4" step="0.01" value="0.08" />
+        </div>
+      </div>
+    </aside>
+
+    <section class="viewport-wrap">
+      <div class="canvas-frame">
+        <img id="frameImg" alt="Helios rendered frame" style="display:none" />
+        <div class="placeholder" id="placeholder">Starting progressive Zig path tracer…</div>
+      </div>
+      <div class="progress-bar-wrap">
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="progress-meta">
+          <span id="metaLeft">0 / 0 spp</span>
+          <span id="metaRight">—</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="right">
+      <div>
+        <h2 class="section-title">Engine Telemetry</h2>
+        <div class="stats-grid">
+          <div class="stat-card"><div class="k">Throughput</div><div class="v" id="stRps">—</div></div>
+          <div class="stat-card"><div class="k">Rays Traced</div><div class="v" id="stRays">—</div></div>
+          <div class="stat-card"><div class="k">BVH Nodes</div><div class="v" id="stBvh">—</div></div>
+          <div class="stat-card"><div class="k">Primitives</div><div class="v" id="stPrims">—</div></div>
+          <div class="stat-card"><div class="k">Render Time</div><div class="v" id="stTime">—</div></div>
+          <div class="stat-card"><div class="k">Threads</div><div class="v" id="stThreads">—</div></div>
+        </div>
+      </div>
+
+      <div>
+        <h2 class="section-title">Custom Scene JSON</h2>
+        <div class="error-banner" id="customErr"></div>
+        <textarea id="customJson" spellcheck="false">{
+  "name": "Orbital Trio",
+  "camera": {
+    "look_from": [0, 2.0, 7.8],
+    "look_at": [0, 1.0, 0],
+    "vfov": 35,
+    "aperture": 0.06,
+    "focus_dist": 7.9
+  },
+  "environment": {
+    "type": "gradient",
+    "top": [0.03, 0.05, 0.12],
+    "bottom": [0.18, 0.22, 0.30]
+  },
+  "objects": [
+    { "type": "sphere", "center": [0, -1000, 0], "radius": 1000, "material": { "type": "checker", "albedo_a": [0.1, 0.11, 0.13], "albedo_b": [0.72, 0.74, 0.78], "scale": 1.6 } },
+    { "type": "sphere", "center": [0, 1.0, 0], "radius": 1.0, "material": { "type": "dielectric", "ior": 1.52 } },
+    { "type": "sphere", "center": [-2.2, 0.9, -0.4], "radius": 0.9, "material": { "type": "metal", "albedo": [0.95, 0.76, 0.38], "fuzz": 0.05 } },
+    { "type": "sphere", "center": [2.2, 0.9, -0.4], "radius": 0.9, "material": { "type": "lambertian", "albedo": [0.88, 0.26, 0.22] } },
+    { "type": "quad", "q": [-2.5, 4.6, -2], "u": [5, 0, 0], "v": [0, 0, 4], "material": { "type": "light", "emit": [6.5, 6.0, 5.2] } }
+  ]
+}</textarea>
+        <div style="margin-top:8px; display:flex; gap:8px;">
+          <button id="renderCustomBtn" style="flex:1;">Render JSON</button>
+        </div>
+        <p class="hint" style="margin-top:8px;">
+          Supports <code>sphere</code>, <code>quad</code>, <code>box</code>, and <code>triangle</code> primitives with
+          <code>lambertian</code>, <code>metal</code>, <code>dielectric</code>, <code>checker</code>, <code>marble</code>, and <code>light</code> materials.
+        </p>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const state = { scene: 'studio', mode: 'beauty', lastSamples: -1, lastGenKey: '' };
+    const $ = id => document.getElementById(id);
+
+    const fmtNum = n => {
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+      return String(Math.round(n));
+    };
+
+    function bindRange(id, outId, fmt) {
+      const el = $(id), out = $(outId);
+      const upd = () => { out.textContent = fmt(el.value); };
+      el.addEventListener('input', upd);
+      upd();
+    }
+    bindRange('sppInput', 'sppVal', v => v);
+    bindRange('depthInput', 'depthVal', v => v);
+    bindRange('expInput', 'expVal', v => Number(v).toFixed(2));
+    bindRange('fovInput', 'fovVal', v => v + '°');
+    bindRange('apInput', 'apVal', v => Number(v).toFixed(2));
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.mode = btn.dataset.mode;
+        triggerRender();
+      });
+    });
+
+    async function loadScenes() {
+      const res = await fetch('/api/scenes');
+      const scenes = await res.json();
+      const list = $('sceneList');
+      list.innerHTML = '';
+      for (const s of scenes) {
+        const el = document.createElement('button');
+        el.className = 'scene-card' + (s.id === state.scene ? ' active' : '');
+        el.innerHTML = `<div class="name">${s.name}</div><div class="desc">${s.description}</div>`;
+        el.onclick = () => {
+          state.scene = s.id;
+          document.querySelectorAll('.scene-card').forEach(c => c.classList.remove('active'));
+          el.classList.add('active');
+          triggerRender();
+        };
+        list.appendChild(el);
+      }
+    }
+
+    function getRenderParams() {
+      const [width, height] = $('resSelect').value.split('x').map(Number);
+      return {
+        scene: state.scene,
+        mode: state.mode,
+        width, height,
+        samples: Number($('sppInput').value),
+        max_depth: Number($('depthInput').value),
+        exposure: Number($('expInput').value),
+        vfov: Number($('fovInput').value),
+        aperture: Number($('apInput').value),
+      };
+    }
+
+    async function triggerRender() {
+      $('customErr').style.display = 'none';
+      state.lastSamples = -1;
+      await fetch('/api/render', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(getRenderParams()),
+      });
+      pollStatus();
+    }
+
+    async function triggerCustom() {
+      const p = getRenderParams();
+      const res = await fetch('/api/render-custom', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scene_json: $('customJson').value,
+          width: p.width, height: p.height, samples: p.samples,
+          max_depth: p.max_depth, exposure: p.exposure, mode: p.mode,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: 'Failed to parse JSON' }));
+        $('customErr').textContent = err.error || 'Invalid JSON';
+        $('customErr').style.display = 'block';
+        return;
+      }
+      $('customErr').style.display = 'none';
+      state.lastSamples = -1;
+      pollStatus();
+    }
+
+    async function pollStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const st = await res.json();
+        const dot = $('statusDot');
+        dot.className = 'dot ' + (st.rendering ? 'live' : (st.has_frame ? 'done' : ''));
+        $('statusText').textContent = st.rendering
+          ? `Rendering ${st.scene_name}…`
+          : (st.has_frame ? `Complete · ${st.scene_name}` : 'Idle');
+
+        const pct = st.target_samples > 0 ? Math.min(100, (st.completed_samples / st.target_samples) * 100) : 0;
+        $('progressFill').style.width = pct.toFixed(1) + '%';
+        $('metaLeft').textContent = `${st.completed_samples} / ${st.target_samples} spp (${pct.toFixed(0)}%)`;
+        $('metaRight').textContent = `${st.width}×${st.height} · ${st.mode.toUpperCase()} · ${st.elapsed_ms.toFixed(0)} ms`;
+
+        $('stRps').textContent = st.rays_per_sec > 0 ? (st.rays_per_sec / 1e6).toFixed(2) + 'M/s' : '—';
+        $('stRays').textContent = st.rays_traced > 0 ? fmtNum(st.rays_traced) : '—';
+        $('stBvh').textContent = st.bvh_nodes > 0 ? `${st.bvh_nodes} (d${st.bvh_depth})` : '—';
+        $('stPrims').textContent = st.primitives > 0 ? String(st.primitives) : '—';
+        $('stTime').textContent = st.elapsed_ms > 0 ? (st.elapsed_ms / 1000).toFixed(2) + 's' : '—';
+        $('stThreads').textContent = st.threads_used > 0 ? String(st.threads_used) : '—';
+
+        const key = `${st.scene_id}:${st.width}x${st.height}:${st.mode}:${st.completed_samples}:${st.rays_traced}`;
+        if (st.has_frame && key !== state.lastGenKey) {
+          state.lastGenKey = key;
+          const img = $('frameImg');
+          img.onload = () => {
+            img.style.display = 'block';
+            $('placeholder').style.display = 'none';
+          };
+          img.src = '/api/frame.png?t=' + Date.now();
+        }
+      } catch (e) {}
+    }
+
+    $('renderBtn').onclick = triggerRender;
+    $('renderCustomBtn').onclick = triggerCustom;
+    $('cancelBtn').onclick = () => fetch('/api/cancel', { method: 'POST' });
+    $('downloadBtn').onclick = () => {
+      const a = document.createElement('a');
+      a.href = '/api/frame.png?t=' + Date.now();
+      a.download = `helios-${state.scene}-${state.mode}.png`;
+      a.click();
+    };
+    window.addEventListener('keydown', e => {
+      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+      if (e.key === 'r' || e.key === 'R') triggerRender();
+      if (e.key === 'Escape') fetch('/api/cancel', { method: 'POST' });
+    });
+
+    loadScenes();
+    pollStatus();
+    setInterval(pollStatus, 450);
+  </script>
+</body>
+</html>
